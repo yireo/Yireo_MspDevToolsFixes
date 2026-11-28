@@ -3,7 +3,7 @@
 namespace Yireo\MspDevToolsFixes\Plugin;
 
 use Magento\Csp\Api\CspRendererInterface;
-use Magento\Framework\App\Response\Http as HttpResponse;
+use Magento\Framework\App\Response\HttpInterface;
 use MSP\DevTools\Model\CanInjectCode;
 use Yireo\MspDevToolsFixes\Util\CspNonceGenerator;
 
@@ -17,10 +17,11 @@ class PregenerateCspNonce
 
     /**
      * @param CspRendererInterface $subject
-     * @param HttpResponse $response
+     * @param HttpInterface $response
      * @return void
+     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
      */
-    public function beforeRender(CspRendererInterface $subject, HttpResponse $response): void
+    public function beforeRender(CspRendererInterface $subject, HttpInterface $response): void
     {
         if ($this->canInjectCode->execute()) {
             $this->cspNonceGenerator->getNonce();
