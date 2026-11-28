@@ -9,21 +9,40 @@ use Yireo\MspDevToolsFixes\Util\IpRangeMatcher;
 
 class HardenIsActive
 {
+    private ?bool $isActive = null;
+
     public function __construct(
         private readonly State $appState,
         private readonly RemoteAddress $remoteAddress,
-        private readonly IpRangeMatcher $ipRangeMatcher
+        private readonly IpRangeMatcher $ipRangeMatcher,
+        private readonly ?string $sapiName = null
     ) {
     }
 
     /**
+     * The upstream IP matching is skipped entirely, because it throws on IPv6 ranges and invalid netmasks
+     *
      * @param Config $subject
-     * @param mixed $result
+     * @param callable $proceed
      * @return bool
+     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
      */
-    public function afterIsActive(Config $subject, mixed $result): bool
+    public function aroundIsActive(Config $subject, callable $proceed): bool
     {
-        if ($result !== true) {
+        if ($this->isActive === null) {
+            $this->isActive = $this->determineIsActive($subject);
+        }
+
+        return $this->isActive;
+    }
+
+    private function determineIsActive(Config $config): bool
+    {
+        if (($this->sapiName ?? PHP_SAPI) === 'cli') {
+            return false;
+        }
+
+        if (true !== $config->isEnabled()) {
             return false;
         }
 
@@ -33,6 +52,6 @@ class HardenIsActive
 
         $ip = (string)$this->remoteAddress->getRemoteAddress();
 
-        return $this->ipRangeMatcher->isMatched($ip, (array)$subject->getAllowedRanges());
+        return $this->ipRangeMatcher->isMatched($ip, (array)$config->getAllowedRanges());
     }
 }
