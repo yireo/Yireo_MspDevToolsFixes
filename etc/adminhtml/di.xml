@@ -12,4 +12,8 @@
     <type name="Magento\Csp\Api\CspRendererInterface">
         <plugin name="Yireo_MspDevToolsFixes::pregenerateCspNonce" type="Yireo\MspDevToolsFixes\Plugin\PregenerateCspNonce"/>
     </type>
+
+    <type name="Magento\Framework\App\PageCache\Kernel">
+        <plugin name="Yireo_MspDevToolsFixes::skipPageCacheWhenInjecting" type="Yireo\MspDevToolsFixes\Plugin\SkipPageCacheWhenInjecting"/>
+    </type>
 </config>
