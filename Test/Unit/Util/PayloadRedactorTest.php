@@ -2,6 +2,7 @@
 
 namespace Yireo\MspDevToolsFixes\Test\Unit\Util;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Yireo\MspDevToolsFixes\Util\PayloadRedactor;
 
@@ -37,6 +38,46 @@ class PayloadRedactorTest extends TestCase
         $this->assertSame('shoes', $request['q']);
         $this->assertSame('request', $result['general'][0]['id']);
         $this->assertSame(2, $result['version']);
+    }
+
+    /**
+     * @dataProvider provideSensitiveKeys
+     */
+    #[DataProvider('provideSensitiveKeys')]
+    public function testRedactsSensitiveKey(string $key): void
+    {
+        $result = (new PayloadRedactor())->redact(['nested' => [$key => 'value'], 'q' => 'shoes']);
+
+        $this->assertSame(PayloadRedactor::MASK, $result['nested'][$key]);
+        $this->assertSame('shoes', $result['q']);
+    }
+
+    public static function provideSensitiveKeys(): array
+    {
+        $keys = [
+            'password', 'current_pass', 'pwd', 'cc_number', 'card_holder', 'cvv', 'cvc', 'token', 'client_secret',
+            'api_key', 'apikey', 'private_key', 'form_key', 'Authorization', 'newPassword', 'PAYMENT_TOKEN',
+        ];
+
+        return array_combine($keys, array_map(fn (string $key) => [$key], $keys));
+    }
+
+    /**
+     * @dataProvider provideRegularKeys
+     */
+    #[DataProvider('provideRegularKeys')]
+    public function testKeepsRegularKey(string $key): void
+    {
+        $data = [$key => 'value'];
+
+        $this->assertSame($data, (new PayloadRedactor())->redact($data));
+    }
+
+    public static function provideRegularKeys(): array
+    {
+        $keys = ['q', 'email', 'username', 'product', 'qty', 'id', 'sku'];
+
+        return array_combine($keys, array_map(fn (string $key) => [$key], $keys));
     }
 
     public function testKeepsNumericKeysAndNonStringValues(): void

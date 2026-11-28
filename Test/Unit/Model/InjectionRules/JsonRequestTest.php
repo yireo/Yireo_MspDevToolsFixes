@@ -34,6 +34,10 @@ class JsonRequestTest extends TestCase
             'JSON content type with charset' => ['application/json; charset=utf-8', false, false],
             'JSON content type uppercase' => ['Application/JSON', false, false],
             'JSON accept' => [false, 'application/json, text/javascript, */*; q=0.01', false],
+            'JSON content type with leading whitespace' => [" \tapplication/json", false, false],
+            'JSON accept not first' => [false, 'text/html, application/json', true],
+            'text/json is no JSON request' => ['text/json', 'text/json', true],
+            'non-string header values' => [null, ['application/json'], true],
         ];
     }
 }

@@ -8,6 +8,7 @@ use MSP\DevTools\Model\CanInjectCode;
 use MSP\DevTools\Model\ElementRegistry;
 use MSP\DevTools\Model\EventRegistry;
 use MSP\DevTools\Model\PageInfo;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -47,6 +48,41 @@ class EnhancedResponsePluginTest extends TestCase
         $this->createPlugin(true, [])->beforeSendContent($response);
 
         $this->assertStringContainsString('window.mspDevTools', $response->getContent());
+    }
+
+    public function testInjectsBeforeLastBodyEnd(): void
+    {
+        $page = '<html><body><p>&lt;/body&gt; in <code></body></code></p></BODY></html>';
+        $response = $this->createResponse($page, 'TEXT/HTML');
+        $this->createPlugin(true, [])->beforeSendContent($response);
+
+        $content = $response->getContent();
+        $this->assertSame(1, substr_count($content, '<script'));
+        $this->assertStringStartsWith('<html><body><p>&lt;/body&gt; in <code></body></code></p><script', $content);
+        $this->assertStringEndsWith('</script></BODY></html>', $content);
+    }
+
+    /**
+     * @dataProvider provideNonHtmlContentTypes
+     */
+    #[DataProvider('provideNonHtmlContentTypes')]
+    public function testSkipsOtherContentTypes(string $contentType): void
+    {
+        $response = $this->createResponse(self::PAGE, $contentType);
+        $this->createPlugin(true, [])->beforeSendContent($response);
+
+        $this->assertSame(self::PAGE, $response->getContent());
+        $this->assertArrayNotHasKey('msp_devtools_profiler', $GLOBALS);
+    }
+
+    public static function provideNonHtmlContentTypes(): array
+    {
+        return [
+            'XHTML' => ['application/xhtml+xml'],
+            'JSON' => ['application/json'],
+            'JavaScript' => ['application/javascript'],
+            'plain text' => ['text/plain'],
+        ];
     }
 
     public function testSkipsWhenNotAllowed(): void
@@ -89,7 +125,7 @@ class EnhancedResponsePluginTest extends TestCase
         $pageInfo->method('getPageInfo')->willThrowException(new RuntimeException('Boom'));
 
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->once())->method('error');
+        $logger->expects($this->once())->method('error')->with('Yireo_MspDevToolsFixes: Boom');
 
         $this->createPlugin(true, $pageInfo, $logger)->beforeSendContent($response);
 

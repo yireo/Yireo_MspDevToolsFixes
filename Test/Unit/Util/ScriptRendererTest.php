@@ -37,6 +37,23 @@ class ScriptRendererTest extends TestCase
         $this->assertStringContainsString('{"q":"\ufffd"}', $html);
     }
 
+    public function testRendersEmptyPageInfo(): void
+    {
+        $this->assertSame(
+            '<script type="text/javascript">if (!window.mspDevTools) { window.mspDevTools = {}; }'
+            . 'window.mspDevTools["_protocol"] = 3;</script>',
+            (new ScriptRenderer())->render([], '')
+        );
+    }
+
+    public function testRendersNumericKeysAndNestedValues(): void
+    {
+        $html = (new ScriptRenderer())->render([0 => [1, 2], 'design' => [['id' => 'theme', 'value' => null]]], 'YWJj');
+
+        $this->assertStringContainsString('window.mspDevTools["0"] = [1,2];', $html);
+        $this->assertStringContainsString('window.mspDevTools["design"] = [{"id":"theme","value":null}];', $html);
+    }
+
     public function testOmitsInvalidNonce(): void
     {
         $html = (new ScriptRenderer())->render([], 'abc" onload="alert(1)');
