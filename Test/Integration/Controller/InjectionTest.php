@@ -1,0 +1,116 @@
+<?php declare(strict_types=1);
+
+namespace Yireo\MspDevToolsFixes\Test\Integration\Controller;
+
+use Magento\Framework\App\Response\Http as HttpResponse;
+use Magento\TestFramework\TestCase\AbstractController;
+use Yireo\MspDevToolsFixes\Test\Integration\Traits\ActivateDevTools;
+
+/**
+ * @magentoAppArea frontend
+ * @magentoAppIsolation enabled
+ * @magentoConfigFixture current_store csp/mode/storefront/report_only 0
+ * @magentoConfigFixture current_store csp/policies/storefront/scripts/inline 0
+ */
+class InjectionTest extends AbstractController
+{
+    use ActivateDevTools;
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['msp_devtools_profiler']);
+        parent::tearDown();
+    }
+
+    public function testInjectsScriptIntoHomepage()
+    {
+        $this->activateDevTools('127.0.0.1');
+        $this->getRequest()->setQueryValue('password', 'secret123');
+        $this->getRequest()->setQueryValue('q', 'shoes');
+
+        $content = $this->dispatchAndSendContent('/');
+
+        $this->assertMatchesRegularExpression(
+            '#<script type="text/javascript" nonce="([A-Za-z0-9+/=]+)">if \(!window\.mspDevTools\)[^<]+</script></body>#i',
+            $content
+        );
+        $this->assertSame(1, substr_count($content, 'window.mspDevTools["_protocol"]'));
+        $this->assertStringContainsString('"password":"***"', $content);
+        $this->assertStringContainsString('"q":"shoes"', $content);
+        $this->assertStringNotContainsString('secret123', $content);
+        $this->assertStringContainsString('START_MSPDEV', $content);
+        $this->assertTrue($GLOBALS['msp_devtools_profiler'] ?? false);
+
+        $cacheControl = $this->getResponse()->getHeader('Cache-Control');
+        $this->assertNotFalse($cacheControl);
+        $this->assertStringContainsString('no-store', $cacheControl->getFieldValue());
+    }
+
+    public function testAddsNonceOfScriptToCspHeader()
+    {
+        $this->activateDevTools('127.0.0.1');
+
+        $content = $this->dispatchAndSendContent('/');
+
+        $this->assertSame(1, preg_match('#<script type="text/javascript" nonce="([^"]+)">if \(!window\.mspDevTools\)#', $content, $match));
+        $headers = $this->getResponse()->getHeaders()->toString();
+        $this->assertMatchesRegularExpression('/^Content-Security-Policy:.*script-src[^;]*\'nonce-' . preg_quote($match[1], '/') . '\'/mi', $headers);
+    }
+
+    public function testSkipsJsonRequest()
+    {
+        $this->activateDevTools('127.0.0.1');
+        $this->getRequest()->getHeaders()->addHeaderLine('Accept', 'application/json');
+
+        $content = $this->dispatchAndSendContent('/');
+
+        $this->assertStringNotContainsString('window.mspDevTools', $content);
+        $this->assertStringNotContainsString('START_MSPDEV', $content);
+    }
+
+    public function testSkipsNonHtmlResponse()
+    {
+        $this->activateDevTools('127.0.0.1');
+
+        $content = $this->dispatchAndSendContent('/customer/section/load/?sections=cart');
+
+        $this->assertStringNotContainsString('window.mspDevTools', $content);
+        $this->assertIsArray(json_decode($content, true));
+    }
+
+    public function testSkipsDisallowedIp()
+    {
+        $this->activateDevTools('192.168.1.1');
+
+        $content = $this->dispatchAndSendContent('/');
+
+        $this->assertStringContainsString('</body>', $content);
+        $this->assertStringNotContainsString('window.mspDevTools', $content);
+        $this->assertStringNotContainsString('START_MSPDEV', $content);
+        $this->assertArrayNotHasKey('msp_devtools_profiler', $GLOBALS);
+    }
+
+    public function testDoesNotBreakOnInvalidRanges()
+    {
+        $this->activateDevTools('127.0.0.1', '2001:db8::/48,10.0.0.0/abc,127.0.0.1');
+
+        $content = $this->dispatchAndSendContent('/');
+
+        $this->assertSame(200, $this->getResponse()->getHttpResponseCode());
+        $this->assertStringContainsString('window.mspDevTools', $content);
+    }
+
+    private function dispatchAndSendContent(string $uri): string
+    {
+        $this->dispatch($uri);
+
+        $response = $this->getResponse();
+        $this->assertInstanceOf(HttpResponse::class, $response);
+
+        ob_start();
+        $response->sendContent();
+        ob_end_clean();
+
+        return (string)$response->getContent();
+    }
+}
