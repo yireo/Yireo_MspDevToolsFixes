@@ -10,6 +10,8 @@ import {
     getDevToolsScripts,
     getScriptSrc,
     adminPath,
+    isDeveloperMode,
+    expectNoDevTools,
     LUMA_THEME,
 } from './lib/msp-dev-tools';
 
@@ -27,6 +29,8 @@ test.describe('MSP DevTools fixes (Admin)', function () {
     });
 
     test('injects the DevTools payload into the admin dashboard', async function ({page}) {
+        test.skip(!isDeveloperMode(), 'DevTools only injects in developer mode');
+
         await configureDevTools(page, LUMA_THEME, {adminUser: true});
         await loginAsAdmin(page);
 
@@ -52,5 +56,18 @@ test.describe('MSP DevTools fixes (Admin)', function () {
             expect(scripts[0].nonce, 'Nonce of DevTools script').not.toBe('');
             expect(scriptSrc).toContain(`'nonce-${scripts[0].nonce}'`);
         }
+    });
+
+    test('does not inject into the admin outside developer mode', async function ({page}) {
+        test.skip(isDeveloperMode(), 'Only applies outside developer mode');
+
+        await configureDevTools(page, LUMA_THEME, {adminUser: true});
+        await loginAsAdmin(page);
+
+        const response = await page.goto('/' + adminPath() + '/admin/dashboard/');
+        expect(response?.status(), 'Status of admin dashboard').toBe(200);
+
+        expectNoDevTools(await response!.text());
+        expect(await getDevTools(page)).toBeNull();
     });
 });

@@ -12,9 +12,14 @@ import {
     getScriptSrc,
     expectScriptBeforeBodyEnd,
     expectNoDevTools,
+    isDeveloperMode,
     ALLOWED_RANGES,
     DISALLOWED_RANGES,
 } from './msp-dev-tools';
+
+function skipUnlessDeveloperMode() {
+    test.skip(!isDeveloperMode(), 'DevTools only injects in developer mode');
+}
 
 /**
  * Shared test cases for Luma and Hyva, so both themes are covered with the very same assertions
@@ -33,6 +38,7 @@ export function defineMspDevToolsFixesTests(theme: string) {
     });
 
     test('injects the DevTools payload right before </body>', async function ({page}) {
+        skipUnlessDeveloperMode();
         const pageErrors: Error[] = [];
         page.on('pageerror', error => pageErrors.push(error));
 
@@ -49,6 +55,7 @@ export function defineMspDevToolsFixesTests(theme: string) {
     });
 
     test('adds the CSP nonce of the DevTools script to an enforced policy', async function ({page}) {
+        skipUnlessDeveloperMode();
         const violations: string[] = [];
         page.on('console', message => {
             if (message.text().includes('Content Security Policy') && message.text().includes('mspDevTools')) {
@@ -70,6 +77,7 @@ export function defineMspDevToolsFixesTests(theme: string) {
     });
 
     test('sends no-cache headers while injecting', async function ({page}) {
+        skipUnlessDeveloperMode();
         await configureDevTools(page, theme);
         const {response} = await openPage(page);
 
@@ -77,6 +85,7 @@ export function defineMspDevToolsFixesTests(theme: string) {
     });
 
     test('masks sensitive request values in the payload', async function ({page}) {
+        skipUnlessDeveloperMode();
         await configureDevTools(page, theme);
         await openPage(page, '/', {password: 'secret123', q: 'shoes'});
 
@@ -90,6 +99,7 @@ export function defineMspDevToolsFixesTests(theme: string) {
     });
 
     test('does not execute markup from the request inside the payload', async function ({page}) {
+        skipUnlessDeveloperMode();
         await configureDevTools(page, theme);
         const payload = '</script><script>window.mspDevToolsXss=1</script><!--';
         const {html} = await openPage(page, '/', {q: payload});
@@ -131,9 +141,20 @@ export function defineMspDevToolsFixesTests(theme: string) {
     }
 
     test('keeps working with IPv6 ranges and invalid netmasks in the allowlist', async function ({page}) {
+        skipUnlessDeveloperMode();
         await configureDevTools(page, theme, {ranges: '2001:db8::/48,10.0.0.0/abc,10.0.0.0/33,' + ALLOWED_RANGES});
         const {html} = await openPage(page);
 
         expectScriptBeforeBodyEnd(html);
+    });
+
+    test('does not inject outside developer mode, even for an allowed IP', async function ({page}) {
+        test.skip(isDeveloperMode(), 'Only applies outside developer mode');
+
+        await configureDevTools(page, theme);
+        const {html} = await openPage(page);
+
+        expectNoDevTools(html);
+        expect(await getDevTools(page)).toBeNull();
     });
 }

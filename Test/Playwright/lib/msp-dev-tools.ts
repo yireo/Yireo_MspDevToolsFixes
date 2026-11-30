@@ -1,5 +1,5 @@
 import {test, expect, Page, Response} from '@playwright/test';
-import {mkdirSync, rmSync, statSync} from 'fs';
+import {mkdirSync, readFileSync, rmSync, statSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
@@ -35,6 +35,19 @@ export type DevToolsOptions = {
 };
 
 const token = () => process.env.TEST_TOKEN ?? '';
+
+/**
+ * DevTools only injects in developer mode, while some environments run Playwright in production mode
+ */
+export function isDeveloperMode(): boolean {
+    const envFile = join(process.env.MAGENTO_ROOT ?? process.cwd(), 'app', 'etc', 'env.php');
+    try {
+        const match = readFileSync(envFile, 'utf8').match(/['"]MAGE_MODE['"]\s*=>\s*['"](\w+)['"]/);
+        return match?.[1] === 'developer';
+    } catch (error) {
+        return false;
+    }
+}
 const lockDir = join(tmpdir(), 'yireo-msp-dev-tools-fixes-playwright.lock');
 const staleLockMs = 5 * 60 * 1000;
 
