@@ -3,6 +3,7 @@
 namespace Yireo\MspDevToolsFixes\Test\Integration\Controller;
 
 use Magento\Framework\App\PageCache\Kernel;
+use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\PageCache\Model\Cache\Type as PageCacheType;
 use Magento\TestFramework\TestCase\AbstractController;
 use ReflectionProperty;
@@ -36,7 +37,7 @@ class PageCacheTest extends AbstractController
         $this->activateDevTools('127.0.0.1');
         $this->dispatch('/');
 
-        $this->assertStringContainsString('START_MSPDEV', (string)$this->getResponse()->getContent());
+        $this->assertStringContainsString('START_MSPDEV', $this->getResponseContent());
         $this->assertFalse($this->loadCachedPage());
     }
 
@@ -45,8 +46,16 @@ class PageCacheTest extends AbstractController
         $this->activateDevTools('192.168.1.1');
         $this->dispatch('/');
 
-        $this->assertStringNotContainsString('START_MSPDEV', (string)$this->getResponse()->getContent());
+        $this->assertStringNotContainsString('START_MSPDEV', $this->getResponseContent());
         $this->assertNotFalse($this->loadCachedPage());
+    }
+
+    private function getResponseContent(): string
+    {
+        $response = $this->getResponse();
+        $this->assertInstanceOf(HttpResponse::class, $response);
+
+        return (string)$response->getContent();
     }
 
     private function loadCachedPage(): string|false

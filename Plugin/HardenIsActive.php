@@ -25,7 +25,6 @@ class HardenIsActive
      * @param Config $subject
      * @param callable $proceed
      * @return bool
-     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
      */
     public function aroundIsActive(Config $subject, callable $proceed): bool
     {

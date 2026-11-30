@@ -7,6 +7,7 @@ use Magento\Framework\HTTP\PhpEnvironment\RemoteAddress;
 use Magento\Framework\Interception\PluginList\PluginList;
 use Magento\Framework\Interception\PluginListInterface;
 use Magento\TestFramework\Helper\Bootstrap;
+use Magento\TestFramework\ObjectManager;
 use MSP\DevTools\Model\CanInjectCode;
 use MSP\DevTools\Model\Config;
 use MSP\DevTools\Model\ElementRegistry;
@@ -16,6 +17,7 @@ use MSP\DevTools\Plugin\Event\ManagerInterfacePlugin;
 use MSP\DevTools\Plugin\View\Element\AbstractBlockPlugin;
 use MSP\DevTools\Plugin\View\LayoutPlugin;
 use ReflectionProperty;
+use RuntimeException;
 use Yireo\MspDevToolsFixes\Model\InjectionRules\JsonRequest;
 use Yireo\MspDevToolsFixes\Plugin\EnhancedResponsePlugin;
 use Yireo\MspDevToolsFixes\Plugin\HardenIsActive;
@@ -51,6 +53,10 @@ trait ActivateDevTools
     private function resetDevToolsState(): void
     {
         $objectManager = Bootstrap::getObjectManager();
+        if (false === $objectManager instanceof ObjectManager) {
+            throw new RuntimeException('Expected the object manager of the integration test framework');
+        }
+
         $classNames = [
             Config::class,
             CanInjectCode::class,

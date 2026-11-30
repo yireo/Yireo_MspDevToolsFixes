@@ -19,7 +19,6 @@ class PregenerateCspNonce
      * @param CspRendererInterface $subject
      * @param HttpInterface $response
      * @return void
-     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
      */
     public function beforeRender(CspRendererInterface $subject, HttpInterface $response): void
     {

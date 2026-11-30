@@ -17,7 +17,6 @@ class SkipPageCacheWhenInjecting
      * @param Kernel $subject
      * @param HttpResponse $response
      * @return void
-     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
      */
     public function beforeProcess(Kernel $subject, HttpResponse $response): void
     {

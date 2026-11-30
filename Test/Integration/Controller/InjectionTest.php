@@ -2,6 +2,7 @@
 
 namespace Yireo\MspDevToolsFixes\Test\Integration\Controller;
 
+use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\TestFramework\TestCase\AbstractController;
 use Yireo\MspDevToolsFixes\Test\Integration\Traits\ActivateDevTools;
@@ -23,8 +24,8 @@ class InjectionTest extends AbstractController
     public function testInjectsScriptIntoHomepage()
     {
         $this->activateDevTools('127.0.0.1');
-        $this->getRequest()->setQueryValue('password', 'secret123');
-        $this->getRequest()->setQueryValue('q', 'shoes');
+        $this->getHttpRequest()->setQueryValue('password', 'secret123');
+        $this->getHttpRequest()->setQueryValue('q', 'shoes');
 
         $content = $this->dispatchAndSendContent('/');
 
@@ -39,7 +40,7 @@ class InjectionTest extends AbstractController
         $this->assertStringContainsString('START_MSPDEV', $content);
         $this->assertTrue($GLOBALS['msp_devtools_profiler'] ?? false);
 
-        $cacheControl = $this->getResponse()->getHeader('Cache-Control');
+        $cacheControl = $this->getHttpResponse()->getHeader('Cache-Control');
         $this->assertNotFalse($cacheControl);
         $this->assertStringContainsString('no-store', $cacheControl->getFieldValue());
     }
@@ -55,14 +56,14 @@ class InjectionTest extends AbstractController
         $content = $this->dispatchAndSendContent('/');
 
         $this->assertSame(1, preg_match('#<script type="text/javascript" nonce="([^"]+)">if \(!window\.mspDevTools\)#', $content, $match));
-        $headers = $this->getResponse()->getHeaders()->toString();
+        $headers = $this->getHttpResponse()->getHeaders()->toString();
         $this->assertMatchesRegularExpression('/^Content-Security-Policy:.*script-src[^;]*\'nonce-' . preg_quote($match[1], '/') . '\'/mi', $headers);
     }
 
     public function testSkipsJsonRequest()
     {
         $this->activateDevTools('127.0.0.1');
-        $this->getRequest()->getHeaders()->addHeaderLine('Accept', 'application/json');
+        $this->getHttpRequest()->getHeaders()->addHeaderLine('Accept', 'application/json');
 
         $content = $this->dispatchAndSendContent('/');
 
@@ -98,8 +99,24 @@ class InjectionTest extends AbstractController
 
         $content = $this->dispatchAndSendContent('/');
 
-        $this->assertSame(200, $this->getResponse()->getHttpResponseCode());
+        $this->assertSame(200, $this->getHttpResponse()->getHttpResponseCode());
         $this->assertStringContainsString('window.mspDevTools', $content);
+    }
+
+    private function getHttpRequest(): HttpRequest
+    {
+        $request = $this->getRequest();
+        $this->assertInstanceOf(HttpRequest::class, $request);
+
+        return $request;
+    }
+
+    private function getHttpResponse(): HttpResponse
+    {
+        $response = $this->getResponse();
+        $this->assertInstanceOf(HttpResponse::class, $response);
+
+        return $response;
     }
 
     private function getDevToolsScript(string $content): string
@@ -113,8 +130,7 @@ class InjectionTest extends AbstractController
     {
         $this->dispatch($uri);
 
-        $response = $this->getResponse();
-        $this->assertInstanceOf(HttpResponse::class, $response);
+        $response = $this->getHttpResponse();
 
         ob_start();
         $response->sendContent();
