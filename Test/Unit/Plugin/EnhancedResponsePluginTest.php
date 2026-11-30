@@ -118,6 +118,38 @@ class EnhancedResponsePluginTest extends TestCase
         $this->assertSame(self::PAGE, $response->getContent());
     }
 
+    public function testIgnoresDeprecationsWhileCollecting(): void
+    {
+        $response = $this->createResponse(self::PAGE, 'text/html');
+        $pageInfo = $this->createMock(PageInfo::class);
+        $pageInfo->method('getPageInfo')->willReturnCallback(function (): array {
+            // phpcs:ignore Magento2.Functions.DiscouragedFunction
+            trigger_error('Upstream deprecation', E_USER_DEPRECATED);
+
+            return ['general' => []];
+        });
+
+        $outerHandlerCalls = 0;
+        // phpcs:ignore Magento2.Functions.DiscouragedFunction
+        set_error_handler(function () use (&$outerHandlerCalls): bool {
+            $outerHandlerCalls++;
+            throw new RuntimeException('Deprecation reached the outer error handler');
+        });
+
+        try {
+            $this->createPlugin(true, $pageInfo)->beforeSendContent($response);
+            // phpcs:ignore Magento2.Functions.DiscouragedFunction
+            trigger_error('After collecting', E_USER_DEPRECATED);
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Deprecation reached the outer error handler', $exception->getMessage());
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame(1, $outerHandlerCalls, 'Outer error handler is restored after collecting');
+        $this->assertStringContainsString('window.mspDevTools', $response->getContent());
+    }
+
     public function testKeepsContentWhenCollectingFails(): void
     {
         $response = $this->createResponse(self::PAGE, 'text/html');

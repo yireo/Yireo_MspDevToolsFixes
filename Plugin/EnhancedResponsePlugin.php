@@ -53,11 +53,14 @@ class EnhancedResponsePlugin
                 return;
             }
 
-            $this->elementRegistry->calcTimers();
-            $this->eventRegistry->calcTimers();
+            $scriptHtml = $this->collectWithoutDeprecations(function (): string {
+                $this->elementRegistry->calcTimers();
+                $this->eventRegistry->calcTimers();
 
-            $pageInfo = $this->payloadRedactor->redact((array)$this->pageInfo->getPageInfo());
-            $scriptHtml = $this->scriptRenderer->render($pageInfo, $this->cspNonceGenerator->getNonce());
+                $pageInfo = $this->payloadRedactor->redact((array)$this->pageInfo->getPageInfo());
+
+                return $this->scriptRenderer->render($pageInfo, $this->cspNonceGenerator->getNonce());
+            });
         } catch (Throwable $throwable) {
             $this->logger->error('Yireo_MspDevToolsFixes: ' . $throwable->getMessage());
             return;
@@ -69,6 +72,25 @@ class EnhancedResponsePlugin
         // See \MSP\DevTools\Profiler\Driver\Standard\Output\DevTools
         // @phpcs:ignore
         $GLOBALS['msp_devtools_profiler'] = true;
+    }
+
+    /**
+     * Upstream code triggers deprecations (like ReflectionProperty::setAccessible() on PHP 8.5), which the Magento
+     * error handler would turn into exceptions
+     *
+     * @param callable $callback
+     * @return string
+     */
+    private function collectWithoutDeprecations(callable $callback): string
+    {
+        // phpcs:ignore Magento2.Functions.DiscouragedFunction
+        set_error_handler(static fn (): bool => true, E_DEPRECATED | E_USER_DEPRECATED);
+
+        try {
+            return $callback();
+        } finally {
+            restore_error_handler();
+        }
     }
 
     private function isHtmlResponse(HttpResponse $response): bool
