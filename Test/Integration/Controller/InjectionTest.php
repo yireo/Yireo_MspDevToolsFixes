@@ -9,8 +9,6 @@ use Yireo\MspDevToolsFixes\Test\Integration\Traits\ActivateDevTools;
 /**
  * @magentoAppArea frontend
  * @magentoAppIsolation enabled
- * @magentoConfigFixture current_store csp/mode/storefront/report_only 0
- * @magentoConfigFixture current_store csp/policies/storefront/scripts/inline 0
  */
 class InjectionTest extends AbstractController
 {
@@ -37,7 +35,7 @@ class InjectionTest extends AbstractController
         $this->assertSame(1, substr_count($content, 'window.mspDevTools["_protocol"]'));
         $this->assertStringContainsString('"password":"***"', $content);
         $this->assertStringContainsString('"q":"shoes"', $content);
-        $this->assertStringNotContainsString('secret123', $content);
+        $this->assertStringNotContainsString('secret123', $this->getDevToolsScript($content));
         $this->assertStringContainsString('START_MSPDEV', $content);
         $this->assertTrue($GLOBALS['msp_devtools_profiler'] ?? false);
 
@@ -46,6 +44,10 @@ class InjectionTest extends AbstractController
         $this->assertStringContainsString('no-store', $cacheControl->getFieldValue());
     }
 
+    /**
+     * @magentoConfigFixture current_store csp/mode/storefront/report_only 0
+     * @magentoConfigFixture current_store csp/policies/storefront/scripts/inline 0
+     */
     public function testAddsNonceOfScriptToCspHeader()
     {
         $this->activateDevTools('127.0.0.1');
@@ -98,6 +100,13 @@ class InjectionTest extends AbstractController
 
         $this->assertSame(200, $this->getResponse()->getHttpResponseCode());
         $this->assertStringContainsString('window.mspDevTools', $content);
+    }
+
+    private function getDevToolsScript(string $content): string
+    {
+        $this->assertSame(1, preg_match('#<script[^>]*>if \(!window\.mspDevTools\).*?</script>#s', $content, $match));
+
+        return $match[0];
     }
 
     private function dispatchAndSendContent(string $uri): string

@@ -76,7 +76,6 @@ trait ActivateDevTools
         $pluginList = $objectManager->get(PluginListInterface::class);
         if ($pluginList instanceof PluginList) {
             $property = new ReflectionProperty(PluginList::class, '_pluginInstances');
-            $property->setAccessible(true);
             $property->setValue($pluginList, []);
         }
     }

@@ -52,7 +52,6 @@ class PageCacheTest extends AbstractController
     private function loadCachedPage(): string|false
     {
         $property = new ReflectionProperty(Kernel::class, 'identifierForSave');
-        $property->setAccessible(true);
         $identifier = $property->getValue($this->_objectManager->get(Kernel::class));
 
         return $this->_objectManager->get(PageCacheType::class)->load($identifier->getValue());

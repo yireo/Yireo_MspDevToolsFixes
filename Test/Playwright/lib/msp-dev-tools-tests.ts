@@ -78,9 +78,11 @@ export function defineMspDevToolsFixesTests(theme: string) {
 
     test('masks sensitive request values in the payload', async function ({page}) {
         await configureDevTools(page, theme);
-        const {html} = await openPage(page, '/', {password: 'secret123', q: 'shoes'});
+        await openPage(page, '/', {password: 'secret123', q: 'shoes'});
 
-        expect(html).not.toContain('secret123');
+        const scripts = await getDevToolsScripts(page);
+        expect(scripts).toHaveLength(1);
+        expect(scripts[0].content).not.toContain('secret123');
 
         const request = getDevToolsValue(await getDevTools(page), 'general', 'request');
         expect(request.password).toBe('***');

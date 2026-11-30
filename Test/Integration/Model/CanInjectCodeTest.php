@@ -17,7 +17,6 @@ class CanInjectCodeTest extends TestCase
     {
         $canInjectCode = Bootstrap::getObjectManager()->create(CanInjectCode::class);
         $property = new ReflectionProperty(CanInjectCode::class, 'rules');
-        $property->setAccessible(true);
         $rules = $property->getValue($canInjectCode);
 
         $this->assertArrayHasKey('jsonRequest', $rules);
