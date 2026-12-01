@@ -69,6 +69,24 @@ class HardenIsActiveTest extends TestCase
         $this->assertTrue($plugin->aroundIsActive($config, $this->createFailingProceed()));
     }
 
+    public function testDoesNotRecurseWhileDeterminingIsActive(): void
+    {
+        $plugin = $this->createPlugin(State::MODE_DEVELOPER, '127.0.0.1', 'fpm-fcgi');
+        $config = $this->createMock(Config::class);
+        $config->method('getAllowedRanges')->willReturn(['127.0.0.1']);
+
+        $nestedResults = [];
+        $config->expects($this->once())->method('isEnabled')->willReturnCallback(
+            function () use ($plugin, $config, &$nestedResults): bool {
+                $nestedResults[] = $plugin->aroundIsActive($config, $this->createFailingProceed());
+                return true;
+            }
+        );
+
+        $this->assertTrue($plugin->aroundIsActive($config, $this->createFailingProceed()));
+        $this->assertSame([false], $nestedResults);
+    }
+
     public function testFallsBackToCurrentSapi(): void
     {
         $plugin = new HardenIsActive(
