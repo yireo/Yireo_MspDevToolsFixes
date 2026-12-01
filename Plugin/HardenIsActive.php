@@ -29,6 +29,8 @@ class HardenIsActive
     public function aroundIsActive(Config $subject, callable $proceed): bool
     {
         if ($this->isActive === null) {
+            // Loading the configuration dispatches events that call isActive() again
+            $this->isActive = false;
             $this->isActive = $this->determineIsActive($subject);
         }
 
