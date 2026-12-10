@@ -17,9 +17,9 @@
     "components": [],
     "config": [],
     "tests": {
-        "unit": 16,
-        "integration": 0,
-        "functional": 0
+        "unit": 31,
+        "integration": 13,
+        "functional": 2
     },
     "module_name": "Yireo_MspDevToolsFixes",
     "composer_name": "yireo/magento2-msp-dev-tools-fixes",
