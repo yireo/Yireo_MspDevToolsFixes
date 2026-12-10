@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.4] - 10 December 2026
+### Fixed
+- Invalid IP ranges in the allowlist (IPv6 ranges with a prefix above 32 or invalid netmasks) no longer crash the page
+- Pages containing DevTools markup could be saved by the built-in page cache and served to every visitor; the page cache is now skipped while injecting
+- CSP nonce pregeneration failed for HTTP responses other than the default Magento response class
+- On PHP 8.5 the DevTools script was never injected, because upstream deprecations were turned into exceptions
+- PHP memory was exhausted right after a cache clean, due to infinite recursion while checking whether DevTools is active
+
 ## [1.0.3] - 25 November 2026
 ### Removed
 - Support for PHP 8.1 (PHP 8.2 up to 8.5 is now supported)
